@@ -185,6 +185,12 @@ var DESERT = ["أدرار","بشار","تمنراست","إليزي","تيميم�
 var WILAYAS = ["أدرار","الشلف","الأغواط","أم البواقي","باتنة","بجاية","بسكرة","بشار","البليدة","البويرة","تمنراست","تبسة","تلمسان","تيارت","تيزي وزو","الجزائر","الجلفة","جيجل","سطيف","سعيدة","سكيكدة","سيدي بلعباس","عنابة","قالمة","قسنطينة","المدية","مستغانم","المسيلة","معسكر","ورقلة","وهران","البيض","إليزي","برج بوعريريج","بومرداس","الطارف","تندوف","تيسمسيلت","الوادي","خنشلة","سوق أهراس","تيبازة","ميلة","عين الدفلى","النعامة","عين تموشنت","غرداية","غليزان","تيميمون","برج باجي مختار","أولاد جلال","بني عباس","عين صالح","عين قزام","تقرت","جانت","المغير","المنيعة"];
 /* =================================== */
 
+/* منع تكرار الطلب بنفس رقم الهاتف خلال 72 ساعة */
+var WAIT_MS = 72 * 60 * 60 * 1000;
+var SENT_KEY = "sent_karmous";
+function readSent() { try { return JSON.parse(localStorage.getItem(SENT_KEY)) || {}; } catch (e) { return {}; } }
+function saveSent(phone) { try { var all = readSent(); all[phone] = Date.now(); localStorage.setItem(SENT_KEY, JSON.stringify(all)); } catch (e) {} }
+
 var $ = function (id) { return document.getElementById(id); };
 var count = 1;
 
@@ -260,6 +266,13 @@ $("form").addEventListener("submit", function (e) {
   // Honeypot: ignore automated submissions that fill the hidden website field.
   if ($("website").value.trim()) return;
 
+  var left = (readSent()[phone] || 0) + WAIT_MS - Date.now();
+  if (left > 0) {
+    $("note").style.color = "var(--err)";
+    $("note").textContent = "لقد سجلنا طلبًا بهذا الرقم. يمكنك الطلب من جديد بعد " + Math.ceil(left / 3600000) + " ساعة.";
+    return;
+  }
+
   // الحقول بأسماء عربية: تظهر كما هي في التطبيق
   var payload = {
     "العلامة": MARK,
@@ -295,7 +308,7 @@ $("form").addEventListener("submit", function (e) {
       return r.json();
     })
     .then(function (id) {
-      if (id) done();
+      if (id) { saveSent(phone); done(); }
       else throw new Error("Order rejected");
     })
     .catch(function (err) {
